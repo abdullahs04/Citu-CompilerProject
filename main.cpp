@@ -5,16 +5,18 @@
 #include "token.h"
 #include "ast.h"
 #include "semantic.h"
+#include "tac.h"
 
 using namespace std;
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         cerr << "Usage:\n"
-             << "  " << argv[0] << " <source.txt>            (Run Lexer + Parser + Semantic Analyzer)\n"
+             << "  " << argv[0] << " <source.txt>            (Run Full Pipeline: Lex -> Parse -> Semantic -> TAC)\n"
              << "  " << argv[0] << " --lex <source.txt>      (Phase 1: Lexical Analysis -> output.tokens)\n"
              << "  " << argv[0] << " --parse <output.tokens> (Phase 2: Syntax Analysis -> output.ast.json)\n"
-             << "  " << argv[0] << " --sem <source.txt>      (Phase 3: Semantic Analysis -> output.symtab)\n";
+             << "  " << argv[0] << " --sem <source.txt>      (Phase 3: Semantic Analysis -> output.symtab)\n"
+             << "  " << argv[0] << " --tac <source.txt>      (Phase 4: TAC Generation -> output.tac)\n";
         return 1;
     }
 
@@ -29,6 +31,9 @@ int main(int argc, char* argv[]) {
         inputFile = argv[2];
     } else if (string(argv[1]) == "--sem" && argc >= 3) {
         mode = "sem";
+        inputFile = argv[2];
+    } else if (string(argv[1]) == "--tac" && argc >= 3) {
+        mode = "tac";
         inputFile = argv[2];
     } else {
         inputFile = argv[1];
@@ -64,11 +69,20 @@ int main(int argc, char* argv[]) {
         }
 
         // Phase 3: Semantic Analysis
+        vector<SymbolEntry> symTable = runSemanticAnalysis(ast);
         if (mode == "sem" || mode == "all") {
-            vector<SymbolEntry> symTable = runSemanticAnalysis(ast);
             writeSymbolTableToFile(symTable, "output.symtab");
             cout << "[SEMANTIC OK] Type & scope checks passed -> Generated 'output.symtab' ("
                  << symTable.size() << " symbols)\n";
+        }
+        if (mode == "sem") return 0;
+
+        // Phase 4: Intermediate Code Generation (TAC)
+        if (mode == "tac" || mode == "all") {
+            vector<string> tacCode = runTACGeneration(ast, symTable);
+            writeTACToFile(tacCode, "output.tac");
+            cout << "[TAC OK] Intermediate code generated -> Saved 'output.tac' ("
+                 << tacCode.size() << " instructions)\n";
         }
 
     } catch (const exception& ex) {
